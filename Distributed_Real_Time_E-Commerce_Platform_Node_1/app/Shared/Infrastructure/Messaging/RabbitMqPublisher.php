@@ -3,6 +3,7 @@
 namespace App\Shared\Infrastructure\Messaging;
 
 use App\Shared\Contracts\MessagePublisher;
+use App\Http\Middleware\CorrelationIdMiddleware;
 use PhpAmqpLib\Message\AMQPMessage;
 use PhpAmqpLib\Wire\AMQPTable;
 use RuntimeException;
@@ -22,7 +23,11 @@ final class RabbitMqPublisher implements MessagePublisher
             $channel->set_nack_handler(fn () => throw new RuntimeException('RabbitMQ refused the message.'));
 
             $body = json_encode($payload, JSON_THROW_ON_ERROR);
-            $channel->basic_publish(self::newMessage($body), RabbitMqTopology::EXCHANGE, $topic);
+            $channel->basic_publish(
+                self::newMessage($body, 0, CorrelationIdMiddleware::current()),
+                RabbitMqTopology::EXCHANGE,
+                $topic,
+            );
             $channel->wait_for_pending_acks(5);
 
             $channel->close();
@@ -32,12 +37,19 @@ final class RabbitMqPublisher implements MessagePublisher
     }
 
     /** Persistent message carrying the number of failed attempts so far. */
-    public static function newMessage(string $body, int $attempts = 0): AMQPMessage
+    public static function newMessage(
+        string $body,
+        int $attempts = 0,
+        ?string $correlationId = null,
+    ): AMQPMessage
     {
         return new AMQPMessage($body, [
             'content_type' => 'application/json',
             'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
-            'application_headers' => new AMQPTable(['attempts' => $attempts]),
+            'application_headers' => new AMQPTable([
+                'attempts' => $attempts,
+                'correlation_id' => $correlationId ?? CorrelationIdMiddleware::current(),
+            ]),
         ]);
     }
 }

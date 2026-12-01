@@ -5,6 +5,7 @@ namespace App\Modules\Notifications\Presentation\Console;
 use App\Modules\Notifications\Application\UseCases\DeliverEmailNotificationUseCase;
 use App\Shared\Contracts\MessageConsumer;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 
 /** The worker: runs forever, in its own container, and sends the emails published to RabbitMQ. */
 final class ConsumeEmailNotifications extends Command
@@ -15,7 +16,7 @@ final class ConsumeEmailNotifications extends Command
 
     public function handle(MessageConsumer $consumer, DeliverEmailNotificationUseCase $deliver): int
     {
-        $this->info('Worker started. Waiting for email messages...');
+        Log::info('Email worker started and waiting for messages.');
 
         $consumer->consume(
             DeliverEmailNotificationUseCase::TOPIC,

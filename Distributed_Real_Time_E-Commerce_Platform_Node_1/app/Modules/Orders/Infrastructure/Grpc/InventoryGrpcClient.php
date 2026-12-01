@@ -2,6 +2,7 @@
 
 namespace App\Modules\Orders\Infrastructure\Grpc;
 
+use App\Http\Middleware\CorrelationIdMiddleware;
 use App\Modules\Orders\Domain\Exceptions\InventoryServiceUnavailableException;
 use App\Modules\Orders\Infrastructure\Grpc\Generated\InventoryServiceClient;
 use App\Modules\Orders\Infrastructure\Grpc\Generated\ProductQuantityRequest;
@@ -52,7 +53,7 @@ final class InventoryGrpcClient implements InventoryGatewayInterface
 
         $response = $this->waitFor(fn () => $this->client->GetProductQuantity(
             $request,
-            [],
+            CorrelationIdMiddleware::grpcMetadata(),
             ['timeout' => $this->timeoutMicroseconds]
         ));
 
@@ -67,7 +68,7 @@ final class InventoryGrpcClient implements InventoryGatewayInterface
 
         $response = $this->waitFor(fn () => $this->client->InitializeProductStock(
             $request,
-            [],
+            CorrelationIdMiddleware::grpcMetadata(),
             ['timeout' => $this->timeoutMicroseconds]
         ));
 
@@ -95,7 +96,7 @@ final class InventoryGrpcClient implements InventoryGatewayInterface
 
         $response = $this->waitFor(fn () => $this->client->ReserveStock(
             $request,
-            [],
+            CorrelationIdMiddleware::grpcMetadata(),
             ['timeout' => $this->timeoutMicroseconds]
         ));
 
@@ -113,7 +114,7 @@ final class InventoryGrpcClient implements InventoryGatewayInterface
 
         $response = $this->waitFor(fn () => $this->client->ReleaseStock(
             $request,
-            [],
+            CorrelationIdMiddleware::grpcMetadata(),
             ['timeout' => $this->timeoutMicroseconds]
         ));
 

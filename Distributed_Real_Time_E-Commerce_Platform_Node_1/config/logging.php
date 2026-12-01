@@ -3,6 +3,8 @@
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
+use Monolog\Formatter\JsonFormatter;
+use App\Services\Monitoring\MetricsService;
 
 return [
 
@@ -58,9 +60,16 @@ return [
         ],
 
         'single' => [
-            'driver' => 'single',
+            'driver' => 'monolog',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
+            'handler' => StreamHandler::class,
+            'formatter' => JsonFormatter::class,
+            'processors' => [MetricsService::class],
+            'name' => env('LOG_SERVICE', 'ecommerce-api'),
+            'with' => [
+                'stream' => storage_path('logs/laravel.log'),
+            ],
         ],
 
         'daily' => [
@@ -93,7 +102,9 @@ return [
             'driver' => 'monolog',
             'level' => env('LOG_LEVEL', 'debug'),
             'handler' => StreamHandler::class,
-            'formatter' => env('LOG_STDERR_FORMATTER'),
+            'formatter' => JsonFormatter::class,
+            'processors' => [MetricsService::class],
+            'name' => env('LOG_SERVICE', 'ecommerce-api'),
             'with' => [
                 'stream' => 'php://stderr',
             ],

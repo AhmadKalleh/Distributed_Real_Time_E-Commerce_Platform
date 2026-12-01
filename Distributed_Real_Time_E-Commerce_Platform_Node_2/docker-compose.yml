@@ -4,6 +4,7 @@ services:
     environment:
       GRPC_HOST: 0.0.0.0
       GRPC_PORT: 50051
+      METRICS_PORT: 9102
       DB_HOST: db
       DB_PORT: 3306
       DB_NAME: distributed_real_time_e_commerce_platform_node_2
@@ -12,6 +13,7 @@ services:
       DB_CONNECTION_LIMIT: 10
     ports:
       - "${INVENTORY_GRPC_PORT:-50051}:50051"
+      - "${INVENTORY_METRICS_PORT:-9102}:9102"
     depends_on:
       db:
         condition: service_healthy

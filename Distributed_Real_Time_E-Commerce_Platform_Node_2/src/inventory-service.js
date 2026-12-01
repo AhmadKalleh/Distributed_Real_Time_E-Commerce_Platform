@@ -1,3 +1,5 @@
+const logger = require('../logging/logger');
+
 function createInventoryHandlers(repository) {
   return {
     getProductQuantity: asyncUnary(async (request) => {
@@ -40,7 +42,10 @@ function asyncUnary(handler) {
           code: 13, // INTERNAL
           details: 'Inventory service failed while processing the request.',
         });
-        process.stderr.write(`[inventory-grpc] ${error.stack || error}\n`);
+        logger.error('Inventory request failed.', {
+          correlation_id: call.correlationId || null,
+          error_name: error.name || 'Error',
+        });
       });
   };
 }

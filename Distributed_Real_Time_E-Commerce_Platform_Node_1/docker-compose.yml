@@ -119,10 +119,9 @@ services:
             --gtid-mode=ON
             --enforce-gtid-consistency=ON
             --relay-log=relay-bin
+            --read-only=ON
+            --super-read-only=ON
         environment:
-            MYSQL_DATABASE: ecommerce
-            MYSQL_USER: ecommerce
-            MYSQL_PASSWORD: "${DB_PASSWORD:-ecommerce-local-pass}"
             MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:-ecommerce-root-pass}"
             MYSQL_REPLICATION_PASSWORD: "${DB_REPLICATION_PASSWORD:-ecommerce-replica-pass}"
         ports:
@@ -134,10 +133,18 @@ services:
             mysql-primary:
                 condition: service_healthy
         healthcheck:
-            test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${DB_ROOT_PASSWORD:-ecommerce-root-pass}"]
-            interval: 5s
+            test:
+                - CMD-SHELL
+                - >-
+                    mysql -uroot -p"$${MYSQL_ROOT_PASSWORD}" -Nse
+                    "SELECT (SELECT SERVICE_STATE = 'ON' FROM performance_schema.replication_connection_status LIMIT 1)
+                    AND (SELECT SERVICE_STATE = 'ON' FROM performance_schema.replication_applier_status LIMIT 1)
+                    AND EXISTS (SELECT 1 FROM information_schema.tables
+                    WHERE table_schema='ecommerce' AND table_name='users')" | grep -q 1
+            start_period: 30s
+            interval: 10s
             timeout: 5s
-            retries: 30
+            retries: 60
         restart: unless-stopped
 
     redis:
@@ -156,12 +163,15 @@ services:
         image: rabbitmq:4-management
         container_name: ecommerce-rabbitmq
         hostname: rabbitmq
+        command: ["sh", "-c", "rabbitmq-plugins enable --offline rabbitmq_prometheus && rabbitmq-server"]
         environment:
             RABBITMQ_DEFAULT_USER: "${RABBITMQ_USER:-ecommerce}"
             RABBITMQ_DEFAULT_PASS: "${RABBITMQ_PASSWORD:-ecommerce-local-pass}"
         ports:
             - "5672:5672"
             - "15672:15672"
+        expose:
+            - "15692"
         volumes:
             - rabbitmq-data:/var/lib/rabbitmq
         healthcheck:
@@ -197,6 +207,7 @@ services:
         image: ecommerce-api
         entrypoint: ["php", "artisan", "notifications:consume-emails"]
         environment:
+            APP_NAME: "Email Worker"
             APP_ENV: production
             APP_DEBUG: "false"
             LOG_CHANNEL: stderr
@@ -222,6 +233,8 @@ services:
             rabbitmq:
                 condition: service_healthy
         restart: unless-stopped
+        volumes:
+            - app-storage:/var/www/html/storage/app
 
 
     relay:
@@ -253,8 +266,42 @@ services:
                 condition: service_started
         restart: unless-stopped
 
+    prometheus:
+        image: prom/prometheus:v2.55.1
+        container_name: ecommerce-prometheus
+        command:
+            - "--config.file=/etc/prometheus/prometheus.yml"
+            - "--storage.tsdb.path=/prometheus"
+            - "--web.enable-lifecycle"
+        ports:
+            - "9090:9090"
+        volumes:
+            - ./monitoring/prometheus:/etc/prometheus:ro
+            - prometheus-data:/prometheus
+        extra_hosts:
+            - "host.docker.internal:host-gateway"
+        depends_on:
+            - rabbitmq
+        restart: unless-stopped
+
+    grafana:
+        image: grafana/grafana:11.4.0
+        container_name: ecommerce-grafana
+        ports:
+            - "3000:3000"
+        volumes:
+            - ./monitoring/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+            - ./monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+            - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+            - grafana-data:/var/lib/grafana
+        depends_on:
+            - prometheus
+        restart: unless-stopped
+
 volumes:
     db-primary-data:
     db-replica-data:
     app-storage:
     rabbitmq-data:
+    prometheus-data:
+    grafana-data:

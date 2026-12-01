@@ -2,7 +2,10 @@
 
 namespace App\Shared\Infrastructure\Messaging;
 
+use App\Http\Middleware\CorrelationIdMiddleware;
+use App\Services\Monitoring\MetricsService;
 use App\Shared\Contracts\MessageConsumer;
+use App\Modules\Notifications\Application\UseCases\DeliverEmailNotificationUseCase;
 use Closure;
 use Illuminate\Support\Facades\Log;
 use JsonException;
@@ -24,7 +27,7 @@ final class RabbitMqConsumer implements MessageConsumer
         $channel->basic_consume(
             $topic, '', false, false, false, false,
             /** @var AMQPMessage $message */
-            fn (AMQPMessage $message) => $this->process($channel, $message, $handler),
+            fn (AMQPMessage $message) => $this->process($topic, $channel, $message, $handler),
         );
 
         while (count($channel->callbacks)) {
@@ -38,8 +41,12 @@ final class RabbitMqConsumer implements MessageConsumer
      * @param Closure $handler
      */
 
-    private function process(AMQPChannel $channel, AMQPMessage $message, Closure $handler): void
+    private function process(string $topic, AMQPChannel $channel, AMQPMessage $message, Closure $handler): void
     {
+        $correlationId = $this->correlationId($message);
+        Log::withoutContext();
+        Log::withContext(['correlation_id' => $correlationId]);
+
         try {
             $payload = json_decode($message->getBody(), true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException $exception) {
@@ -47,6 +54,7 @@ final class RabbitMqConsumer implements MessageConsumer
             Log::error('RabbitMQ: unreadable message sent to the dead-letter queue.', [
                 'error' => $exception->getMessage(),
             ]);
+            $this->recordEmailWorker($topic, 'invalid');
             $channel->basic_reject($message->delivery_info['delivery_tag'], false);
 
             return;
@@ -54,8 +62,10 @@ final class RabbitMqConsumer implements MessageConsumer
 
         try {
             $handler($payload);
+            $this->recordEmailWorker($topic, 'processed');
             $channel->basic_ack($message->delivery_info['delivery_tag']); // acknowledged only after the work really succeeded
         } catch (Throwable $exception) {
+            $this->recordEmailWorker($topic, 'failed');
             $this->handleFailure($channel, $message, $exception);
         }
     }
@@ -63,7 +73,7 @@ final class RabbitMqConsumer implements MessageConsumer
     private function handleFailure(AMQPChannel $channel, AMQPMessage $message, Throwable $exception): void
     {
         $attempts = $this->failedAttempts($message) + 1;
-        $context = ['attempt' => $attempts, 'error' => $exception->getMessage()];
+        $context = ['attempt' => $attempts, 'error' => get_class($exception)];
 
         if ($attempts >= config('rabbitmq.max_attempts')) {
             Log::error('RabbitMQ: message failed for good, sent to the dead-letter queue.', $context);
@@ -77,7 +87,7 @@ final class RabbitMqConsumer implements MessageConsumer
 
         // Republish first, then ack the original: a crash in between duplicates, never loses.
         $channel->basic_publish(
-            RabbitMqPublisher::newMessage($message->getBody(), $attempts),
+            RabbitMqPublisher::newMessage($message->getBody(), $attempts, $this->correlationId($message)),
             RabbitMqTopology::EXCHANGE,
             $message->delivery_info['routing_key'],
         );
@@ -91,5 +101,23 @@ final class RabbitMqConsumer implements MessageConsumer
         }
 
         return (int) ($message->get('application_headers')->getNativeData()['attempts'] ?? 0);
+    }
+
+    private function correlationId(AMQPMessage $message): string
+    {
+        if (! $message->has('application_headers')) {
+            return CorrelationIdMiddleware::resolve(null);
+        }
+
+        $headers = $message->get('application_headers')->getNativeData();
+
+        return CorrelationIdMiddleware::resolve($headers['correlation_id'] ?? null);
+    }
+
+    private function recordEmailWorker(string $topic, string $outcome): void
+    {
+        if ($topic === DeliverEmailNotificationUseCase::TOPIC) {
+            (new MetricsService())->recordEmailWorker($outcome);
+        }
     }
 }
