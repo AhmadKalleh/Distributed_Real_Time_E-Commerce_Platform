@@ -1,0 +1,52 @@
+Load Test Result: After (app2 stopped)
+====================================
+Target URL       : http://localhost:8080
+Virtual Users    : 20
+
+[Browse Categories]  (planned 50 | sent 50 | errors 0)
+  Response time ms: avg 53.8 | med 43.4 | p95 93.3 | max 128.1
+  Status codes: 200x50
+
+[Browse Products]  (planned 200 | sent 200 | errors 0)
+  Response time ms: avg 43.0 | med 38.9 | p95 69.7 | max 107.9
+  Status codes: 200x200
+
+[Product Detail]  (planned 150 | sent 150 | errors 0)
+  Response time ms: avg 69.0 | med 62.0 | p95 124.9 | max 273.3
+  Status codes: 200x150
+
+[Create Product (Admin)]  (planned 50 | sent 50 | errors 0)
+  Response time ms: avg 121.0 | med 119.3 | p95 144.5 | max 152.1
+  Status codes: 201x50
+
+[Create Order]  (planned 50 | sent 50 | errors 0)
+  Response time ms: avg 363.9 | med 367.5 | p95 415.1 | max 435.7
+  Status codes: 201x50
+
+[Browse Orders]  (planned 50 | sent 50 | errors 0)
+  Response time ms: avg 58.2 | med 53.4 | p95 89.2 | max 101.5
+  Status codes: 200x50
+
+[Order Detail]  (planned 50 | sent 50 | errors 0)
+  Response time ms: avg 95.3 | med 95.0 | p95 143.7 | max 172.0
+  Status codes: 200x50
+
+---------- Summary ----------
+Requests sent        : 600 of 600
+Failed requests      : 0 (0.0%)
+Main phase duration  : 2.7s (excluding setup)
+Throughput           : 221.3 req/s
+All requests (ms)    : avg 89.3 | med 57.7 | p95 355.2 | max 435.7
+
+---------- Requests per instance (from X-Served-By) ----------
+ecommerce-api-2  : 186 requests (31.0%) | avg 91.4 ms | p95 360.1 ms
+ecommerce-api-1  : 206 requests (34.3%) | avg 88.3 ms | p95 354.4 ms
+ecommerce-api-3  : 208 requests (34.7%) | avg 88.4 ms | p95 356.7 ms
+Instances used      : 3
+Balance (max/min)   : 1.1  (1.0 = perfectly even)
+Retried by Nginx    : 2 requests
+
+---------- Manual Post-Run Verification ----------
+Expected Mailpit msgs : 106  = (50 orders + 3 seed) * 2
+Actual                : (from Mailpit) ______
+Queues notification.email and notification.email.dlq: expected 0 and 0

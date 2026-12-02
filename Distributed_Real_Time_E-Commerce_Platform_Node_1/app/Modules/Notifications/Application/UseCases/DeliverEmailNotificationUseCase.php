@@ -46,5 +46,8 @@ final readonly class DeliverEmailNotificationUseCase
             'notification_id' => $email->notificationId,
             'to' => $email->toEmail,
         ]);
+
+        // $email = EmailMessageDTO::fromArray($payload);
+        // $this->mail->send($email);
     }
 }

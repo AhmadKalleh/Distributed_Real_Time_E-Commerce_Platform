@@ -89,6 +89,11 @@ function instrumentHandlers(handlers) {
         if (completed) return;
         completed = true;
         finish(error);
+        logger.info('gRPC request completed.', {
+          correlation_id: call.correlationId,
+          method,
+          status: error ? 'error' : 'ok',
+        });
         callback(error, response);
       };
 

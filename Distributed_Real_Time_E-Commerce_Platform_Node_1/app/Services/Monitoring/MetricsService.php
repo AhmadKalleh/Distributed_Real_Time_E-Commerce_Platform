@@ -32,7 +32,7 @@ final class MetricsService implements ProcessorInterface
                     + ($duration <= $bucket ? 1 : 0);
             }
             unset($histogram);
-        });
+        }, 'http');
     }
 
     public function recordEmailWorker(string $outcome): void
@@ -43,12 +43,14 @@ final class MetricsService implements ProcessorInterface
 
         $this->mutate(function (array &$metrics) use ($outcome): void {
             $metrics['email_worker'][$outcome] = ($metrics['email_worker'][$outcome] ?? 0) + 1;
-        });
+        }, 'worker');
     }
 
     public static function prometheus(): string
     {
-        $metrics = (new self())->read();
+        $service = new self();
+        $metrics = $service->read('http');            // this instance only
+        $workerMetrics = $service->read('worker');    // all email workers together
         $output = [
             '# HELP ecommerce_http_requests_total Total HTTP requests handled by Laravel.',
             '# TYPE ecommerce_http_requests_total counter',
@@ -104,7 +106,7 @@ final class MetricsService implements ProcessorInterface
             $output[] = sprintf(
                 'ecommerce_email_worker_messages_total{outcome="%s"} %d',
                 $outcome,
-                $metrics['email_worker'][$outcome] ?? 0,
+                $workerMetrics['email_worker'][$outcome] ?? 0,
             );
         }
 
@@ -127,9 +129,9 @@ final class MetricsService implements ProcessorInterface
         );
     }
 
-    private function mutate(callable $change): void
+    private function mutate(callable $change, string $scope): void
     {
-        $path = $this->path();
+        $path = $this->path($scope);
         $directory = dirname($path);
         if (! is_dir($directory) && ! mkdir($directory, 0775, true) && ! is_dir($directory)) {
             throw new RuntimeException('Unable to create the metrics storage directory.');
@@ -159,9 +161,9 @@ final class MetricsService implements ProcessorInterface
         }
     }
 
-    private function read(): array
+    private function read(string $scope): array
     {
-        $path = $this->path();
+        $path = $this->path($scope);
         if (! is_file($path)) {
             return [];
         }
@@ -184,9 +186,16 @@ final class MetricsService implements ProcessorInterface
         }
     }
 
-    private function path(): string
+    /**
+     * Each API instance keeps its OWN file (named after the container), so /metrics shows
+     * only what that instance served. The email workers share one file of their own.
+     */
+    private function path(string $scope): string
     {
-        return storage_path('app/monitoring/metrics.json');
+        $host = preg_replace('/[^A-Za-z0-9_.-]/', '', (string) gethostname()) ?: 'local';
+        $file = $scope === 'worker' ? 'metrics-worker.json' : 'metrics-'.$host.'.json';
+
+        return storage_path('app/monitoring/'.$file);
     }
 
     private static function number(float $value): string

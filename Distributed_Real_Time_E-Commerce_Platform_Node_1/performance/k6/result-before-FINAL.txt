@@ -12,7 +12,7 @@ Virtual Users    : 20
   Status codes: 200x200
 
 [Product Detail]  (planned 150 | sent 150 | errors 0)
-  Response time ms: avg 59.6 | med 51.9 | p95 131.3 | max 184.6
+  Response time ms:++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ avg 59.6 | med 51.9 | p95 131.3 | max 184.6
   Status codes: 200x150
 
 [Create Product (Admin)]  (planned 50 | sent 50 | errors 0)

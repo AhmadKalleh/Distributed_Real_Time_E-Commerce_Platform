@@ -1,0 +1,13 @@
+﻿Duplicate Delivery Test: AFTER (idempotency ON)
+================================================
+Workers running                          : 3 consumers on notification.email
+Original messages (1 order x 2 emails)   : 2
+Duplicate copies published               : 10 (5 per message)
+Messages queued before workers started   : 12
+
+Emails received in Mailpit (actual)      : 2
+Expected WITH idempotency                : 2
+Expected WITHOUT idempotency             : 12
+Duplicates skipped (worker log lines)    : 10
+
+Result: PASS: no duplicate emails (10 duplicate messages were suppressed)
