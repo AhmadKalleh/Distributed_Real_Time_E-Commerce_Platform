@@ -39,12 +39,12 @@
         "y": 0
       },
       "id": 1,
-      "title": "API request rate",
+      "title": "API requests/sec per instance",
       "type": "timeseries",
       "targets": [
         {
-          "expr": "sum(rate(ecommerce_http_requests_total[5m]))",
-          "legendFormat": "requests/sec",
+          "expr": "sum by (instance) (rate(ecommerce_http_requests_total[1m]))",
+          "legendFormat": "{{instance}}",
           "refId": "A"
         }
       ]
@@ -67,12 +67,12 @@
         "y": 0
       },
       "id": 2,
-      "title": "API 5xx error rate",
+      "title": "API 5xx errors/sec per instance",
       "type": "timeseries",
       "targets": [
         {
-          "expr": "sum(rate(ecommerce_http_requests_total{status=~\"5..\"}[5m]))",
-          "legendFormat": "5xx/sec",
+          "expr": "sum by (instance) (rate(ecommerce_http_requests_total{status=~\"5..\"}[1m]))",
+          "legendFormat": "{{instance}}",
           "refId": "A"
         }
       ]
@@ -95,12 +95,12 @@
         "y": 0
       },
       "id": 3,
-      "title": "API response time (p95)",
+      "title": "API response time p95 per instance",
       "type": "timeseries",
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(ecommerce_http_request_duration_seconds_bucket[5m])))",
-          "legendFormat": "p95",
+          "expr": "histogram_quantile(0.95, sum by (le, instance) (rate(ecommerce_http_request_duration_seconds_bucket[1m])))",
+          "legendFormat": "{{instance}}",
           "refId": "A"
         }
       ]
@@ -118,12 +118,12 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 12,
+        "w": 8,
         "x": 0,
         "y": 8
       },
       "id": 4,
-      "title": "RabbitMQ ready messages by queue",
+      "title": "RabbitMQ ready messages (queue size)",
       "type": "timeseries",
       "targets": [
         {
@@ -140,7 +140,82 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 4,
+        "x": 8,
+        "y": 8
+      },
+      "id": 9,
+      "title": "Email worker consumers",
+      "type": "stat",
+      "targets": [
+        {
+          "expr": "rabbitmq_detailed_queue_consumers{queue=\"notification.email\"}",
+          "legendFormat": "workers",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
         },
         "overrides": []
       },
@@ -151,7 +226,7 @@
         "y": 8
       },
       "id": 5,
-      "title": "Application service health",
+      "title": "Service health (UP / DOWN)",
       "type": "stat",
       "targets": [
         {
@@ -179,11 +254,11 @@
         "y": 16
       },
       "id": 6,
-      "title": "Inventory gRPC request rate",
+      "title": "Inventory gRPC requests/sec",
       "type": "timeseries",
       "targets": [
         {
-          "expr": "sum by (method, status) (rate(inventory_grpc_requests_total[5m]))",
+          "expr": "sum by (method, status) (rate(inventory_grpc_requests_total[1m]))",
           "legendFormat": "{{method}} {{status}}",
           "refId": "A"
         }
@@ -207,11 +282,11 @@
         "y": 16
       },
       "id": 7,
-      "title": "Inventory gRPC response time (p95)",
+      "title": "Inventory gRPC response time p95",
       "type": "timeseries",
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(inventory_grpc_request_duration_seconds_bucket[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(inventory_grpc_request_duration_seconds_bucket[1m])))",
           "legendFormat": "p95",
           "refId": "A"
         }
@@ -235,18 +310,23 @@
         "y": 24
       },
       "id": 8,
-      "title": "Email worker messages processed",
+      "title": "Email worker messages/sec",
       "type": "timeseries",
       "targets": [
         {
-          "expr": "sum(rate(ecommerce_email_worker_messages_total{outcome=\"processed\"}[5m]))",
+          "expr": "max(rate(ecommerce_email_worker_messages_total{outcome=\"processed\"}[1m]))",
           "legendFormat": "processed/sec",
           "refId": "A"
+        },
+        {
+          "expr": "max(rate(ecommerce_email_worker_messages_total{outcome=\"failed\"}[1m]))",
+          "legendFormat": "failed/sec",
+          "refId": "B"
         }
       ]
     }
   ],
-  "refresh": "15s",
+  "refresh": "5s",
   "schemaVersion": 39,
   "style": "dark",
   "tags": [
@@ -257,13 +337,13 @@
     "list": []
   },
   "time": {
-    "from": "now-1h",
+    "from": "now-15m",
     "to": "now"
   },
   "timepicker": {},
   "timezone": "browser",
   "title": "E-Commerce Overview",
   "uid": "ecommerce-overview",
-  "version": 1,
+  "version": 2,
   "weekStart": ""
 }

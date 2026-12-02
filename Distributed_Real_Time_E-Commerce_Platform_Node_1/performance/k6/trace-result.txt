@@ -1,0 +1,13 @@
+﻿Correlation ID trace
+====================
+Correlation ID : 63774bd2-6244-440e-a2b5-160fe1a82b98
+Order status   : 201
+Echoed header  : 63774bd2-6244-440e-a2b5-160fe1a82b98
+
+Timeline (oldest first):
+  17:11:30.000 | ecommerce-api-1              | E-Commerce API | HTTP request completed.
+  17:11:30.000 | distributed_real_time_e-commerce_platform_node_1-worker-email-1 | Email Worker | Email notification sent.
+  17:11:30.000 | distributed_real_time_e-commerce_platform_node_1-worker-email-2 | Email Worker | Email notification sent.
+  17:11:30.582 | distributed_real_time_e-commerce_platform_node_2-inventory-1 | inventory-service | gRPC request completed.
+
+Result: PASS: the same ID appears in the API, the Inventory service and the Worker

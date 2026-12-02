@@ -6,6 +6,7 @@ use App\Services\Monitoring\MetricsService;
 use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -46,11 +47,17 @@ final class MetricsMiddleware
 
             throw $exception;
         } finally {
-            (new MetricsService())->recordHttp(
-                $request->method(),
-                $status,
-                (hrtime(true) - $startedAt) / 1_000_000_000,
-            );
+            $seconds = (hrtime(true) - $startedAt) / 1_000_000_000;
+            (new MetricsService())->recordHttp($request->method(), $status, $seconds);
+
+            // One log line per request: lets us follow a Correlation ID through the API (and see which instance served it).
+            Log::info('HTTP request completed.', [
+                'method' => $request->method(),
+                'path' => $request->path(),
+                'status' => $status,
+                'duration_ms' => (int) round($seconds * 1000),
+                'instance' => gethostname(),
+            ]);
         }
     }
 }
