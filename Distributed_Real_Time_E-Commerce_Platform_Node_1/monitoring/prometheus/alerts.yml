@@ -3,40 +3,40 @@ groups:
     rules:
       - alert: QueueBacklogHigh
         expr: sum(rabbitmq_detailed_queue_messages_ready) > 20
-        for: 15s
+        for: 10s
         labels:
           severity: warning
         annotations:
           summary: RabbitMQ queue backlog exceeds 20 messages
-          description: The total number of ready messages across queues has exceeded 20 for 30 seconds.
+          description: "The total number of ready messages across queues has exceeded 20 for 10 seconds."
 
       - alert: Http5xxErrorRateHigh
         expr: |
-          sum(rate(ecommerce_http_requests_total{status=~"5.."}[1m]))
+          sum(rate(ecommerce_http_requests_total{status=~"5.."}[30s]))
           /
-          clamp_min(sum(rate(ecommerce_http_requests_total[1m])), 0.000001) > 0.05
-          and sum(rate(ecommerce_http_requests_total[1m])) > 0
-        for: 15s
+          clamp_min(sum(rate(ecommerce_http_requests_total[30s])), 0.000001) > 0.05
+          and sum(rate(ecommerce_http_requests_total[30s])) > 0
+        for: 10s
         labels:
           severity: critical
         annotations:
           summary: Laravel HTTP 5xx rate exceeds 5%
-          description: More than 5% of Laravel HTTP requests have returned 5xx responses for 30 seconds (1-minute window).
+          description: "More than 5% of Laravel HTTP requests have returned 5xx responses for 10 seconds (30s window)."
 
       - alert: ApplicationServiceUnavailable
         expr: up{job=~"laravel-api|inventory|rabbitmq"} == 0
-        for: 15s
+        for: 10s
         labels:
           severity: critical
         annotations:
           summary: An application service is unavailable
-          description: Prometheus has been unable to scrape {{ $labels.job }} at {{ $labels.instance }} for one minute.
+          description: "Prometheus has been unable to scrape {{ $labels.job }} at {{ $labels.instance }} for 10 seconds."
 
       - alert: EmailWorkerUnavailable
         expr: rabbitmq_detailed_queue_consumers{queue="notification.email"} < 1
-        for: 15s
+        for: 10s
         labels:
           severity: critical
         annotations:
           summary: Email worker has no RabbitMQ consumer
-          description: The notification.email queue has no active consumers for one minute.
+          description: "The notification.email queue has no active consumers for 10 seconds."

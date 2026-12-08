@@ -1,8 +1,8 @@
 route:
   receiver: mailpit
-  group_by: ['alertname']
+  group_by: ['alertname', 'instance']
   group_wait: 5s
-  group_interval: 1m
+  group_interval: 15s
   repeat_interval: 1h
 
 receivers:
