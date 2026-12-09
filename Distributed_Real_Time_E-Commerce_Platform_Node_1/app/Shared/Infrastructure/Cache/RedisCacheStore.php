@@ -93,4 +93,20 @@ final class RedisCacheStore implements CacheStore
             Log::warning('cache put failed', ['key' => $key, 'error' => $e->getMessage()]);
         }
     }
+
+    public function add(string $key, int $ttlSeconds): bool
+    {
+        try {
+            $result = Redis::set($key, 1, 'EX', $ttlSeconds, 'NX');
+
+            return $result === true || (string) $result === 'OK';
+        } catch (Throwable $e) {
+            Log::warning('cache add failed, allowing operation to continue', [
+                'key' => $key,
+                'error' => $e->getMessage(),
+            ]);
+
+            return true;
+        }
+    }
 }
