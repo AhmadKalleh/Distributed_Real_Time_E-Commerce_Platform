@@ -1,6 +1,6 @@
 ﻿Duplicate Delivery Test: BEFORE (no idempotency)
 ================================================
-Workers running                          : 3 consumers on notification.email
+Workers running                          : 0 consumers on notification.email
 Original messages (1 order x 2 emails)   : 2
 Duplicate copies published               : 10 (5 per message)
 Messages queued before workers started   : 12
